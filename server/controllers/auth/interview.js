@@ -3,6 +3,7 @@ dotenv.config()
 
 import OpenAI from "openai"
 import {GoogleGenAI} from '@google/genai';
+import { endInterviewSystemPrompt } from '../../utils/prompts.js';
 
 
 console.log(process.env.GEMINI_API_KEY,' api key')
@@ -41,9 +42,6 @@ export async function liveInterview(req, res) {
             contents: body.prompt,
         });
 
-
-
-
         console.log(response.text)
 
         res.status(200).json({ message: "ok", data: response.text })
@@ -58,3 +56,51 @@ export async function liveInterview(req, res) {
 
 
 } 
+
+
+async function askAI({messages}){
+// console.log(messages,"consoling message");
+    const prompt = messages.map((item)=>{
+        return `${item.role} : ${item.content}`
+    })
+
+    try{
+        //Gemini AI
+         const response = await ai.models.generateContent({
+            model: 'gemini-2.5-flash',
+            contents: prompt
+        });
+        console.log(response.text,"text from ai response")
+        return response.text;
+        
+    }catch(err){
+        return Promise.reject(err);
+    }
+}
+
+
+async function getFeedbackFromAI({messages}){
+    console.log(messages);
+
+    const prompt = messages.map((item)=>{
+        return `${item.role} : ${item.content}`
+    }).join("\n");
+
+    try{
+        //Gemini AI
+        const response = await ai.models.generateContent({
+            model: 'gemini-2.5-flash',
+            contents : prompt,
+            config : {
+                responseMimeType: "application/json"
+            }
+        });
+        return response.text;
+    }catch(err){
+        return Promise.reject(err)
+    }
+}
+
+// const dummyConversation = [{ role: "assistant", content: "Explain promise in javascript" }, { role: "user", content: "Promise is an object, we use promises to handle async tasks, it has 2 stages resolved and rejected" }, { role: "stystem", content: endInterviewSystemPrompt() }]
+
+export {askAI,getFeedbackFromAI};

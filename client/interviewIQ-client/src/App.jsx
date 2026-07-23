@@ -1,18 +1,21 @@
 import { BrowserRouter, Outlet, Route, Routes, useLocation, useParams, useRoutes, useSearchParams } from "react-router-dom"
 import Signup from "./pages/Signup"
 import Login from "./pages/Login"
-import Home from "./pages/Home"
+// import Home from "./pages/Home"
 import { ToastContainer } from "react-toastify"
 import ProtectedLayout from "./components/ProtectedLayout"
 import AuthProtectedRoute from "./components/AuthProtectedRoute"
-import FallbackComponent from "./components/FallbackComponent"
+// import FallbackComponent from "./components/FallbackComponent"
 import Sidebar from "./components/Sidebar"
 import Profile from "./components/Profile"
-import { useState } from "react"
+import { lazy, Suspense, useState } from "react"
 import NewInterview from "./pages/NewInterview"
 import History from "./pages/History"
 import ContextProvider from "./components/ContextProvider"
+// import loader from "./components/loader"
+// import Dashboard from "./pages/Dashboard"
 
+const Dashboard = lazy(()=>import('./pages/Dashboard'));
 
 function App() {
 
@@ -33,8 +36,14 @@ function App() {
 
 
               <Route element={<AuthProtectedRoute />}>
-                <Route path="*" element={<FallbackComponent />} />
-                <Route path="/" element={<Home />} />
+                {/* <Route path="*" element={<FallbackComponent />} /> */}
+                <Route path="/" element={<Dashboard/>} />
+                {/* <Route path="/" element={<Home />} /> */}
+                <Route path="/dashboard" element={
+                  // <Suspense fallback={loader}>
+                    <Dashboard/>
+                  // </Suspense>
+                  } />
                 <Route path="/profile" element={<Profile />} />
                 <Route path="/new-interview" element={<NewInterview />} />
                 <Route path="/history" element={<History />} />

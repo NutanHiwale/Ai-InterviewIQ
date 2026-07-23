@@ -1,3 +1,6 @@
+import dotenv from 'dotenv'
+dotenv.config()
+
 import mongoose from "mongoose"
 import { User } from "../../models/User.js"
 import bcrypt from 'bcryptjs'
@@ -5,19 +8,40 @@ import { generateJwtToken } from "../../utils/generateJwtToken.js"
 
 
 export const signup = async (req, res) => {
+    console.log("calling")
     const { name, email, password, age, phone } = req.body
-
+    
     try {
+        console.log(process.env.VALID_USERS_COLLECTION,'valid user collection name')
+        console.log("Email Received:", email);
+        console.log("DB Name:", mongoose.connection.db.databaseName);
+
 
         // Check if the emailId is valid from valid-users collection
         const isValidUser = await mongoose.connection.collection(process.env.VALID_USERS_COLLECTION).findOne({ email })
+        
+        console.log("Email searched:", email);
+        console.log("Result:", isValidUser);    
 
+
+
+//         const users = await mongoose.connection
+//   .collection(process.env.VALID_USERS_COLLECTION)
+//   .find({})
+//   .toArray();
+
+
+        console.log(isValidUser,' us vaud yser')
+      
         if (!isValidUser) {
             return res.status(400).json({ message: "This emailid is not registered in Accio environment" })
         }
 
+        console.log(isValidUser)
+
         // Check if email exists in our database already
         const isUserAlreadyExists = await User.findOne({ email })
+        console.log(User);
 
         if (isUserAlreadyExists) {
             return res.status(400).json({ message: "emailid already exists" })
@@ -70,6 +94,8 @@ export const login = async (req, res) => {
     // Generate jwt token
     const token = generateJwtToken({ email: user.email, id: user._id })
 
+    console.log(token ,token);
+    
     const userDetails = {
         name: user.name,
         email: user.email,

@@ -1,0 +1,7 @@
+const INTERVIEW_STAGES = {
+DID_NOT_ANSWER_YET : "did_not_ans_yet",
+ANSWERING : "answering",
+COMPLETED_ANSWERING : "COMPLETED_ANSWERING"
+}
+
+export {INTERVIEW_STAGES};
