@@ -28,11 +28,10 @@ export async function liveInterview(req, res) {
         //     apiKey: process.env.OPENAI_API_KEY, // This is the default and can be omitted
         // });
 
-
         // console.log(body.prompt, 'prompt')
         // const response = await client.responses.create({
         //     model: 'gpt-5.5',
-        //     input: body.prompt
+       //     input: body.prompt
         // });
 
 

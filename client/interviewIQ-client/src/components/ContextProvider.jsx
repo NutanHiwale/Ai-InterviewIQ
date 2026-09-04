@@ -17,7 +17,7 @@ function ContextProvider({children}) {
 
 
   return (
-    <UserProvider.Provider value={{userDetails}}>
+    <UserProvider.Provider value={{userDetails,setUserDetails}}>
       {children}
     </UserProvider.Provider>
   )

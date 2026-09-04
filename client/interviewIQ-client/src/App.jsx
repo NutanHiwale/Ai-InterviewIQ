@@ -11,6 +11,7 @@ import Profile from "./components/Profile"
 import { lazy, Suspense, useState } from "react"
 import NewInterview from "./pages/NewInterview"
 import History from "./pages/History"
+import ThemeToggle from "./components/ThemeToggle";
 import ContextProvider from "./components/ContextProvider"
 // import loader from "./components/loader"
 // import Dashboard from "./pages/Dashboard"
@@ -21,7 +22,7 @@ function App() {
 
   return (
     <>
-
+      <ThemeToggle />
       <ToastContainer />
       
       <BrowserRouter>

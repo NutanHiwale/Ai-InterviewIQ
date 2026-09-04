@@ -1,20 +1,47 @@
 import React from 'react'
 
-function PopUp({setIsEditEnabled,RenderComponent}) {
+function PopUp({ setIsEditEnabled, RenderComponent }) {
 
+    if (!RenderComponent) return null
 
-  if(!RenderComponent) return null
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
 
-  return (
-    <div className='absolute h-[400px] shadow-2xl flex  bg-white left-[25%] w-[400px]'>
-        <div className='w-full'>
-            <div className=' flex justify-end' >
-                <button onClick={()=>setIsEditEnabled(false)} >Close</button>
+            <div className="w-[450px] max-w-[90%] rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-6 shadow-2xl backdrop-blur-xl">
+
+                {/* Header */}
+                <div className="mb-6 flex items-center justify-between">
+
+                    <div>
+                        <h2 className="text-2xl font-bold text-[var(--text-primary)]">
+                            Edit Profile
+                        </h2>
+
+                        <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                            Update your personal information
+                        </p>
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={() => setIsEditEnabled(false)}
+                        className="flex h-9 w-9 items-center justify-center rounded-full
+                        text-xl text-[var(--text-secondary)]
+                        transition hover:bg-[var(--input-focus-bg)]
+                        hover:text-[var(--text-primary)]"
+                    >
+                        ×
+                    </button>
+
+                </div>
+
+                {/* Form */}
+                <RenderComponent setIsEditEnabled={setIsEditEnabled} />
+
             </div>
-            <RenderComponent />
+
         </div>
-    </div>
-  )
+    )
 }
 
 export default PopUp

@@ -10,47 +10,126 @@ function Profile() {
 
 
 
-  const {userDetails} = useContext(UserProvider)
-  const [isEditEnabled,setIsEditEnabled] = useState(false)
+  const { userDetails } = useContext(UserProvider)
+  const [isEditEnabled, setIsEditEnabled] = useState(false)
 
 
 
-  function calculateAge(dob){
-    if(!dob) return null
+  function calculateAge(dob) {
+    if (!dob) return null
 
-    const age = moment().diff(dob,'years')
+    const age = moment().diff(dob, 'years')
 
     return age
   }
 
-  console.log(userDetails,'user details')
+  // console.log(userDetails,'user details')
+
+
   return (
-    <div className='h-screen relative'>
+    <div className="min-h-screen p-8">
 
-      {isEditEnabled ? <PopUp setIsEditEnabled={setIsEditEnabled} RenderComponent={UpdateProfileForm} /> : null}
+      {/* Heading */}
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold text-[var(--text-primary)]">
+          My Profile
+        </h1>
 
-      <div className='h-40 mt-10 border-1'>
+        <p className="mt-1 text-[var(--text-secondary)]">
+          Manage your personal information
+        </p>
+      </div>
 
-        <div className='flex justify-end '>
-          <button className='mr-2 cursor-pointer' onClick={()=>setIsEditEnabled(!isEditEnabled)}>Edit</button>
+      {/* Profile Card */}
+      <div className="max-w-3xl rounded-2xl border border-[var(--card-border)] bg-[var(--card-bg)] p-8 shadow-xl backdrop-blur-md">
+
+        {/* Card Header */}
+        <div className="mb-8 flex items-center justify-between border-b border-[var(--card-border)] pb-6">
+
+          <div className="flex items-center gap-4">
+
+            {/* Avatar */}
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--primary-color)] text-2xl font-bold text-white shadow-lg">
+              {userDetails?.name?.charAt(0)?.toUpperCase()}
+            </div>
+
+            <div>
+              <h2 className="text-xl font-semibold text-[var(--text-primary)]">
+                {userDetails?.name}
+              </h2>
+
+              <p className="text-sm text-[var(--text-secondary)]">
+                {userDetails?.email}
+              </p>
+            </div>
+
+          </div>
+
+          {/* Edit Button */}
+          <button
+            onClick={() => setIsEditEnabled(true)}
+            className="rounded-lg bg-[var(--primary-color)] px-5 py-2.5 font-medium text-white shadow-md transition hover:bg-[var(--primary-hover)] hover:scale-105"
+          >
+            Edit
+          </button>
+
         </div>
 
-        <div>
-          <p>Name : {userDetails.name}</p>
-        </div>
-        <div>
-          <p>Email : {userDetails.email}</p>
-        </div>  
-        <div>
-          <p>Age : {userDetails.dob ? calculateAge (userDetails.dob) : "N/A" } </p>
-        </div>  
-        <div>
-          <p>Phone No. : {userDetails.phone}</p>
+        {/* Profile Information */}
+        <div className="grid gap-5 sm:grid-cols-2">
+
+          <div className="rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] p-5">
+            <p className="text-sm text-[var(--text-muted)]">
+              Full Name
+            </p>
+            <p className="mt-1 text-lg font-medium text-[var(--text-primary)]">
+              {userDetails?.name || "N/A"}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] p-5">
+            <p className="text-sm text-[var(--text-muted)]">
+              Email
+            </p>
+            <p className="mt-1 text-lg font-medium text-[var(--text-primary)]">
+              {userDetails?.email || "N/A"}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] p-5">
+            <p className="text-sm text-[var(--text-muted)]">
+              Age
+            </p>
+            <p className="mt-1 text-lg font-medium text-[var(--text-primary)]">
+              {userDetails?.dob
+                ? calculateAge(userDetails.dob)
+                : "N/A"}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-[var(--card-border)] bg-[var(--input-bg)] p-5">
+            <p className="text-sm text-[var(--text-muted)]">
+              Phone Number
+            </p>
+            <p className="mt-1 text-lg font-medium text-[var(--text-primary)]">
+              {userDetails?.phone || "N/A"}
+            </p>
+          </div>
+
         </div>
 
       </div>
+
+      {/* Edit Popup */}
+      {isEditEnabled && (
+        <PopUp
+          setIsEditEnabled={setIsEditEnabled}
+          RenderComponent={UpdateProfileForm}
+        />
+      )}
+
     </div>
-  )
+  );
 }
 
 export default Profile

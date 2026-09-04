@@ -28,7 +28,7 @@ export async function updateuser(req,res){
             return res.status(404).json({message : "User not found"})
         }
 
-        res.status(201).json({message : "ok", updatedUser})
+        res.status(200).json({message : "Profile updated successfully", updatedUser})
         
 
     }catch(err){

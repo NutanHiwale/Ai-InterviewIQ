@@ -28,16 +28,16 @@ api.interceptors.request.use((config)=>{
 api.interceptors.response.use((config)=>{
     return config
 }, (err)=>{
-    console.log(err.status,err.response.data.message)
+    // console.log(err.status,err.response.data.message)
+    console.log(err.response?.status, err.response?.data?.message)
     const errMessage = err?.response?.data?.message
 
-    if(err.status == 401 && (errMessage == "Invalid token" || errMessage == "Token expired")){
+    if(err.response?.status === 401 && (errMessage === "Invalid token" || errMessage === "Token expired")){
         localStorage.clear()
 
-        window.location.href = `http://localhost:5173/signup`
-
         toast.error(errMessage)
-        return
+
+        window.location.href = `http://localhost:5173/signup`
     }
 
     return Promise.reject(err)

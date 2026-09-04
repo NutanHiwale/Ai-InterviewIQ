@@ -1,12 +1,11 @@
 import React, { useContext, useState } from 'react'
 import { UserProvider } from './ContextProvider'
 import { toast } from 'react-toastify'
-import axios from 'axios'
 import { api } from '../apis/interceptors'
 
-function UpdateProfileForm() {
+function UpdateProfileForm({ setIsEditEnabled }) {
 
-    const { userDetails } = useContext(UserProvider) // {name : "bharat",dob:"",email:"bharat@gmail.com"}
+    const { userDetails, setUserDetails } = useContext(UserProvider) // {name : "bharat",dob:"",email:"bharat@gmail.com"}
 
     const [user, setUser] = useState(userDetails) // {name : "nitesh",dob:"",email:"bharat@gmail.com"}
 
@@ -27,43 +26,183 @@ function UpdateProfileForm() {
 
         for (let key in userDetails) {
             // If userDetails[name] !== user[name] then updatedRecords[name] = user.name
-            if (userDetails[key] !== user[key]) updatedRecords[key] = user.name
+            if (userDetails[key] !== user[key]) {
+                updatedRecords[key] = user[key]
+            }
         }
 
         try {
 
             const update = await api.patch('/user/updateProfile', updatedRecords)
 
-            console.log(update)
-        } catch (err) {
-            console.log(err.message)
+            const updatedUser = update.data.updatedUser
 
-            toast.error(err.message)
+            setUserDetails(updatedUser)
+
+            localStorage.setItem("user", JSON.stringify(updatedUser))
+
+            setIsEditEnabled(false)
         }
+        catch (err) {
+            console.log(err)
+
+            const message =
+                err.response?.data?.message ||
+                err.message ||
+                "Failed to update profile"
+
+            toast.error(message)
+        }
+        // catch (err) {
+        //     console.log(err.message)
+
+        //     toast.error(err.message)
+        // }
     }
     return (
-        <div>
-            <form className='flex gap-3 flex-col' onSubmit={updateProfile} >
-                <div>
-                    <label htmlFor="name"> Name </label>
-                    <input className='border-1' type="text" required name='name' id='name' value={user.name} onChange={(e) => updateForm(e.target.value, 'name')} />
-                </div>
-                {/* <div>
-                    <label htmlFor="email"> Email </label>
-                    <input className='border-1' type="email" name='email' id='email'  required value={user.email} onChange={(e)=>updateForm(e.target.value,'email')}  />
-                </div> */}
-                <div>
-                    <label htmlFor="dob"> Dob </label>
-                    <input className='border-1' type="date" name='dob' id='dob' value={user.dob} onChange={(e) => updateForm(e.target.value, 'dob')} />
-                </div>  <div>
-                    <label htmlFor="phone"> Phone </label>
-                    <input className='border-1' type="text" name='phone' required id='phone' value={user.phone} onChange={(e) => updateForm(e.target.value, 'phone')} />
-                </div>
-                <div>
-                    <input type="submit" value="Submit" />
-                </div>
-            </form>
-        </div>
+        <form
+            className="flex flex-col gap-5"
+            onSubmit={updateProfile}
+        >
+
+            {/* Name */}
+            <div className="flex flex-col gap-2">
+                <label
+                    htmlFor="name"
+                    className="text-sm font-medium text-[var(--text-secondary)]"
+                >
+                    Full Name
+                </label>
+
+                <input
+                    type="text"
+                    required
+                    name="name"
+                    id="name"
+                    value={user.name}
+                    onChange={(e) =>
+                        updateForm(e.target.value, 'name')
+                    }
+                    className="
+                    w-full rounded-lg border
+                    border-[var(--input-border)]
+                    bg-[var(--input-bg)]
+                    px-4 py-3
+                    text-[var(--text-primary)]
+                    outline-none
+                    transition
+                    focus:border-[var(--primary-color)]
+                    focus:ring-2
+                    focus:ring-[var(--primary-color)]/20
+                "
+                />
+            </div>
+
+            {/* DOB */}
+            <div className="flex flex-col gap-2">
+                <label
+                    htmlFor="dob"
+                    className="text-sm font-medium text-[var(--text-secondary)]"
+                >
+                    Date of Birth
+                </label>
+
+                <input
+                    type="date"
+                    name="dob"
+                    id="dob"
+                    value={user.dob}
+                    onChange={(e) =>
+                        updateForm(e.target.value, 'dob')
+                    }
+                    className="
+                    w-full rounded-lg border
+                    border-[var(--input-border)]
+                    bg-[var(--input-bg)]
+                    px-4 py-3
+                    text-[var(--text-primary)]
+                    outline-none
+                    transition
+                    focus:border-[var(--primary-color)]
+                    focus:ring-2
+                    focus:ring-[var(--primary-color)]/20
+                "
+                />
+            </div>
+
+            {/* Phone */}
+            <div className="flex flex-col gap-2">
+                <label
+                    htmlFor="phone"
+                    className="text-sm font-medium text-[var(--text-secondary)]"
+                >
+                    Phone Number
+                </label>
+
+                <input
+                    type="text"
+                    required
+                    name="phone"
+                    id="phone"
+                    value={user.phone}
+                    onChange={(e) =>
+                        updateForm(e.target.value, 'phone')
+                    }
+                    className="
+                    w-full rounded-lg border
+                    border-[var(--input-border)]
+                    bg-[var(--input-bg)]
+                    px-4 py-3
+                    text-[var(--text-primary)]
+                    outline-none
+                    transition
+                    focus:border-[var(--primary-color)]
+                    focus:ring-2
+                    focus:ring-[var(--primary-color)]/20
+                "
+                />
+            </div>
+
+            {/* Buttons */}
+            <div className="flex justify-end gap-3 pt-2">
+
+                <button
+                    type="button"
+                    onClick={() => setIsEditEnabled(false)}
+                    className="
+                    rounded-lg border
+                    border-[var(--input-border)]
+                    px-5 py-2.5
+                    font-medium
+                    text-[var(--text-secondary)]
+                    transition
+                    hover:bg-[var(--input-focus-bg)]
+                    hover:text-[var(--text-primary)]
+                "
+                >
+                    Cancel
+                </button>
+
+                <button
+                    type="submit"
+                    className="
+                    rounded-lg
+                    bg-[var(--primary-color)]
+                    px-5 py-2.5
+                    font-medium
+                    text-white
+                    shadow-md
+                    transition
+                    hover:bg-[var(--primary-hover)]
+                    hover:shadow-lg
+                "
+                >
+                    Save Changes
+                </button>
+
+            </div>
+
+        </form>
     )
 }
 
