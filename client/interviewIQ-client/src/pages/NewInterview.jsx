@@ -1,217 +1,1075 @@
-import React, { useEffect, useRef, useState } from 'react'
-import { toast } from 'react-toastify'
-import { api } from '../apis/interceptors'
-import socket from '../interviewSocket'
-import { startListning, stopListening, textToSpeech } from '../utils/speech'
-import aiDummy from '../assets/ai-Dummy.jpeg';
-import { INTERVIEW_STAGES } from '../constants'
+import React, { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
+import socket from "../interviewSocket";
+import {
+  startListning,
+  stopListening,
+  textToSpeech,
+} from "../utils/speech";
+import aiDummy from "../assets/ai-Dummy.jpeg";
+import { INTERVIEW_STAGES } from "../constants";
 
-function Home() {
+const INTERVIEW_CONFIG = {
+  Easy: {
+    duration: 2,
+    questions: 3,
+  },
+  Medium: {
+    duration: 20,
+    questions: 10,
+  },
+  Hard: {
+    duration: 30,
+    questions: 12,
+  },
+};
 
-  const aiContentContainer = useRef()
-  const aiResponse = "Okay, here's a well-structured and comprehensive answer for an interview, designed to demonstrate your understanding of Express.js.\n\n---\n\n**Interview Answer:**\n\n\"Express.js is a **fast, minimalist, and unopinionated web application framework for Node.js**. It provides a robust set of features for building web and mobile applications, and is the *de facto* standard for creating powerful and scalable RESTful APIs with Node.js.\n\n**Why is it so popular and widely used?**\n\n1.  **Simplifies Node.js Development:** While Node.js itself is excellent for server-side JavaScript, Express.js abstracts away many low-level details, making it significantly easier and faster to build web applications and APIs.\n2.  **Minimalist & Flexible:** It comes with core functionalities but doesn't impose a rigid structure or design pattern. This 'unopinionated' nature gives developers the freedom to choose their own architecture, database, and templating engine.\n3.  **Powerful Routing:** It provides a robust routing system that allows you to define how your application responds to specific client requests to particular endpoints (URIs) and HTTP methods (GET, POST, PUT, DELETE).\n4.  **Extensive Middleware Ecosystem:** This is one of its most powerful features. Middleware functions have access to the request object (`req`), the response object (`res`), and the `next` middleware function in the application's request-response cycle. They can perform various tasks like parsing request bodies (e.g., `body-parser`), logging, authentication, session management, and error handling, making applications highly modular.\n5.  **Performance & Scalability:** Being built on Node.js, Express inherits its non-blocking I/O model, making it very efficient for handling concurrent requests and building highly performant and scalable applications.\n6.  **Large Community & Resources:** It has a massive and active community, meaning abundant documentation, tutorials, and a vast array of third-party middleware and packages.\n\n**How it fundamentally works:**\n\nAt its core, Express.js functions by listening for incoming HTTP requests. When a request arrives, it passes through a series of **middleware functions** that can process the request, modify it, or respond to it. Finally, a **route handler** matches the request's URL and HTTP method and generates a response, typically sending back JSON data for APIs, rendering an HTML page, or redirecting.\n\n**In summary**, Express.js is an essential tool in the Node.js ecosystem because it provides the necessary structure and tools to efficiently build scalable, high-performance web applications and APIs, while maintaining flexibility and a lightweight footprint.\"\n\n---\n\n**Key takeaways from this answer for an interviewer:**\n\n*   You know the core definition.\n*   You understand *why* it's used (benefits).\n*   You can articulate its two most fundamental concepts: Routing and Middleware.\n*   You can explain the Request/Response cycle implicitly.\n*   You connect it back to Node.js's strengths.\n*   You use appropriate terminology confidently."
+function NewInterview() {
+  // =========================
+  // Interview Setup
+  // =========================
 
-  const [userText,setUserText] = useState("")
-  const [answer,setAnswer] = useState("");
-  const [question, setQuestion] = useState("This is your first question");
+  const navigate = useNavigate();
+
+  const interviewFinishedRef = useRef(false);
+
+  // Prevent timeout submit from being emitted more than once
+  const timeoutSentRef = useRef(false);
+
+  const [stack, setStack] = useState("");
+  const [difficulty, setDifficulty] = useState("");
+
+  const [interviewStarted, setInterviewStarted] = useState(false);
+
+  const selectedConfig = difficulty
+    ? INTERVIEW_CONFIG[difficulty]
+    : null;
+
+  // =========================
+  // Interview State
+  // =========================
+
+  const [answer, setAnswer] = useState("");
+  const answerRef = useRef("");
+
+  const [question, setQuestion] = useState(
+    "Waiting for your first question..."
+  );
+
+  const [questionNumber, setQuestionNumber] = useState(0);
+
   const [buttonText, setButtonText] = useState("Start");
-  const [currentState, setCurrentState] = useState(INTERVIEW_STAGES.DID_NOT_ANSWER_YET);
-  const [buttonColor, setButtonColor] = useState("bg-blue-500")
-  const [isAiSpeaking, setIsAiSpeaking] = useState(false);
-  const [timer, setTimer] = useState(2 * 60);
-  const [islastMinute, SetIsLastMinute] = useState(false);
 
-  async function callAi(e){
-    e.preventDefault()
+  const [currentState, setCurrentState] = useState(
+    INTERVIEW_STAGES.DID_NOT_ANSWER_YET
+  );
 
-    if(!userText){
-      toast("Add prompt to ai", {theme :"dark"})
-      return
+  const [buttonColor, setButtonColor] =
+    useState("bg-blue-500");
+
+  const [isAiSpeaking, setIsAiSpeaking] =
+    useState(false);
+
+  const [timer, setTimer] = useState(0);
+
+  // Timer starts only after first question arrives
+  const [timerStarted, setTimerStarted] = useState(false);
+
+  const [isLastMinute, setIsLastMinute] = useState(false);
+
+  const [interviewFinished, setInterviewFinished] =
+    useState(false);
+
+  const [feedback, setFeedback] = useState(null);
+
+  // =========================
+  // Start Interview
+  // =========================
+
+  function handleStartInterview() {
+    if (!stack || !difficulty) {
+      toast.error("Please select technology and difficulty");
+      return;
     }
 
+    interviewFinishedRef.current = false;
+    timeoutSentRef.current = false;
 
-    try{
-      const response = await api.post('/interview/liveInterview', {prompt : userText })
+    setInterviewFinished(false);
+    setFeedback(null);
 
-      console.log(response,response?.data?.data,'ai response')
+    // Timer should not start before first question
+    setTimer(0);
+    setTimerStarted(false);
+    setIsLastMinute(false);
 
-      aiContentContainer.current.innerText = response.data.data
+    const config = {
+      stack,
+      difficultyLevel: difficulty,
+      duration: selectedConfig.duration,
+      totalQuestions: selectedConfig.questions,
+    };
 
-    }catch(err){
-      console.log(err,'error while calling ai')
+    console.log(
+      "Starting interview with configuration:",
+      config
+    );
 
-      toast.error(err.message)
+    setInterviewStarted(true);
+
+    setQuestionNumber(0);
+
+    setAnswer("");
+    answerRef.current = "";
+
+    setButtonText("Start");
+
+    setCurrentState(
+      INTERVIEW_STAGES.DID_NOT_ANSWER_YET
+    );
+
+    setButtonColor("bg-blue-500");
+
+    socket.auth = {
+      token: localStorage.getItem("token"),
+    };
+
+    if (!socket.connected) {
+      socket.connect();
     }
 
-    console.log("calling ai",userText)
-
-
+    socket.emit("start-interview", config);
   }
 
-  function sendFirstMessage(){
-    console.log("emitting event to socets")
-    socket.emit("first-message",{message : "Lets start interview"})
-  }
+  // =========================
+  // Answer Button
+  // =========================
 
-  function startInterview(){
-    // socket.emit("start-interview")
-    socket.emit("start-interview",(data)=>{
-      console.log(data,"start interview frontend message")
-    })
-  }
+  function handleStartButton() {
+    // Start answering
+    if (
+      currentState ===
+      INTERVIEW_STAGES.DID_NOT_ANSWER_YET
+    ) {
+      if (isAiSpeaking) {
+        return;
+      }
 
-  function handleStartButton(){
-    //On clic to start, enable mie and listen to answer, change button text to stop
-    if(currentState === INTERVIEW_STAGES.DID_NOT_ANSWER_YET){
-      startListning(setAnswer);
-      setButtonText(`Stop`);
-      setCurrentState(INTERVIEW_STAGES.ANSWERING);
-      setButtonColor("bg-orange-500")
+      startListning((transcript) => {
+        setAnswer(transcript);
+        answerRef.current = transcript;
+      });
+
+      setButtonText("Stop");
+
+      setCurrentState(
+        INTERVIEW_STAGES.ANSWERING
+      );
+
+      setButtonColor("bg-orange-500");
     }
-    //On clic to stop, disable mie and change button text to submit
-    if(currentState === INTERVIEW_STAGES.ANSWERING){
+
+    // Stop answering
+    else if (
+      currentState ===
+      INTERVIEW_STAGES.ANSWERING
+    ) {
       stopListening();
+
       setButtonText("Submit");
-      setCurrentState(INTERVIEW_STAGES.COMPLETED_ANSWERING);
+
+      setCurrentState(
+        INTERVIEW_STAGES.COMPLETED_ANSWERING
+      );
+
       setButtonColor("bg-green-500");
     }
-    //on clic to submit, ans should be sent to bacend(socet) then get a new question and change button text to start
-    if(currentState === INTERVIEW_STAGES.COMPLETED_ANSWERING){
-      setButtonText("Start");
-      setAnswer("");
-      setCurrentState(INTERVIEW_STAGES.DID_NOT_ANSWER_YET)
-      setButtonColor("bg-blue-500");
 
-      //emit event to socet and get next question and update question state
-      console.log("Submitting answer:", answer);
-      socket.emit("submit-answer",{answer})
+    // Submit answer
+    else if (
+      currentState ===
+      INTERVIEW_STAGES.COMPLETED_ANSWERING
+    ) {
+      const finalAnswer =
+        answerRef.current.trim();
+
+      if (!finalAnswer) {
+        toast.error("Please give an answer");
+        return;
+      }
+
+      console.log(
+        "Submitting answer:",
+        finalAnswer
+      );
+
+      socket.emit(
+        "submit-answer",
+        {
+          answer: finalAnswer,
+        }
+      );
+
+      setAnswer("");
+      answerRef.current = "";
+
+      setButtonText("Start");
+
+      setCurrentState(
+        INTERVIEW_STAGES.DID_NOT_ANSWER_YET
+      );
+
+      setButtonColor("bg-blue-500");
     }
-    //  socket.emit("start-interview",{message : "Lets start interview"})
-      // console.log("emitting message");
-    
   }
 
-  useEffect(()=>{
-     socket.auth = {
-    token: localStorage.getItem("token"),
-  };
+  // =========================
+  // Socket Events
+  // =========================
 
-  console.log("Socket Token:", socket.auth.token);
-    socket.connect();
+  useEffect(() => {
+    socket.on("ai-question", (data) => {
+      if (interviewFinishedRef.current) {
+        return;
+      }
 
-    socket.on("confirm-interview",(data)=>{
-      console.log(data,'data for confirming interview')
+      console.log(
+        "AI Question:",
+        data.question
+      );
 
-      if(data.message){
-      textToSpeech(data.message,setIsAiSpeaking);
-    }
+      setQuestion(data.question);
+
+      setQuestionNumber(data.questionNumber);
+
+      // Start timer only when first question arrives
+      if (
+        data.questionNumber === 1 &&
+        data.duration
+      ) {
+        setTimer(data.duration * 60);
+        setTimerStarted(true);
+      }
+
+      textToSpeech(
+        data.question,
+        setIsAiSpeaking
+      );
     });
 
-    
+    socket.on("confirm-interview", (data) => {
+      console.log(
+        "Interview confirmation:",
+        data
+      );
 
-    socket.on("ai-question",(data)=>{
-      setQuestion(data.question);
-      textToSpeech(data.question,setIsAiSpeaking)
-      console.log(data?.question , 'question asked by ai')
-    })
+      if (data.message) {
+        textToSpeech(
+          data.message,
+          setIsAiSpeaking
+        );
+      }
+    });
 
-    return ()=>{
+    socket.on("interview-result", (result) => {
+      console.log(
+        "Interview result received:",
+        result
+      );
+
+      stopListening();
+
+      window.speechSynthesis?.cancel();
+
+      interviewFinishedRef.current = true;
+
+      setInterviewFinished(true);
+      setTimerStarted(false);
+
+      setFeedback(result);
+    });
+
+    socket.on("error", (data) => {
+      console.log(
+        "Socket error:",
+        data
+      );
+
+      toast.error(
+        data.message || "Interview error"
+      );
+    });
+
+    return () => {
+      socket.off("ai-question");
       socket.off("confirm-interview");
-      socket.disconnect();
+      socket.off("interview-result");
+      socket.off("error");
+    };
+  }, []);
+
+  // =========================
+  // Timer
+  // =========================
+
+  useEffect(() => {
+    if (
+      !interviewStarted ||
+      interviewFinished ||
+      !timerStarted
+    ) {
+      return;
     }
-    
-  },[])
 
-  
-
-  
-
-  // console.log(isAiSpeaking,'is ai speaking');
-
-  useEffect(()=>{
-
-    const interval = setInterval(()=>{
-      // console.log("executeing interval");
-
-      setTimer((prev)=>{
-        if(prev == 60 ){
-          SetIsLastMinute(true);
-          socket.emit("end-interview");
-      
-        }
-        if(prev <= 0){
+    const interval = setInterval(() => {
+      setTimer((prev) => {
+        if (prev <= 1) {
           clearInterval(interval);
+
+          console.log("Time finished");
+
+          interviewFinishedRef.current = true;
+
+          setTimerStarted(false);
+
+          stopListening();
+
+          window.speechSynthesis?.cancel();
+
+          // Prevent duplicate timeout requests
+          if (!timeoutSentRef.current) {
+            timeoutSentRef.current = true;
+
+            const finalAnswer =
+              answerRef.current.trim();
+
+            console.log(
+              "Submitting final timeout answer:",
+              finalAnswer || "No answer provided"
+            );
+
+            socket.emit(
+              "submit-answer",
+              {
+                answer:
+                  finalAnswer ||
+                  "No answer provided",
+                timeExpired: true,
+              }
+            );
+          }
+
+          setInterviewFinished(true);
+
           return 0;
-        }else{
-          return prev - 1;
         }
-      })
 
-    },1000)
+        if (prev === 61) {
+          setIsLastMinute(true);
+        }
 
-    return ()=>{
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => {
       clearInterval(interval);
-    }
-  },[])
-  //console.log(timer,'timer');
+    };
+  }, [
+    interviewStarted,
+    interviewFinished,
+    timerStarted,
+  ]);
 
+  // =========================
+  // Format Timer
+  // =========================
+
+  function formatTime(seconds) {
+    const minutes = Math.floor(
+      seconds / 60
+    );
+
+    const remainingSeconds =
+      seconds % 60;
+
+    return `${String(minutes).padStart(
+      2,
+      "0"
+    )}:${String(remainingSeconds).padStart(
+      2,
+      "0"
+    )}`;
+  }
+
+  // =========================
+  // Setup Screen
+  // =========================
+
+  if (!interviewStarted) {
+    return (
+      <div
+        className="
+          min-h-screen
+          flex
+          items-center
+          justify-center
+          p-6
+        "
+      >
+        <div
+          className="
+            w-full
+            max-w-2xl
+            rounded-2xl
+            border
+            border-[var(--card-border)]
+            bg-[var(--card-bg)]
+            p-8
+            shadow-xl
+          "
+        >
+          <div className="mb-8 text-center">
+            <h1
+              className="
+                text-3xl
+                font-bold
+                text-[var(--text-primary)]
+              "
+            >
+              Setup Your Interview
+            </h1>
+
+            <p
+              className="
+                mt-2
+                text-[var(--text-secondary)]
+              "
+            >
+              Choose your technology and
+              difficulty level before starting.
+            </p>
+          </div>
+
+          {/* Stack */}
+
+          <div className="mb-6">
+            <label
+              htmlFor="stack"
+              className="
+                mb-2
+                block
+                text-sm
+                font-medium
+                text-[var(--text-primary)]
+              "
+            >
+              Select Technology / Stack
+            </label>
+
+            <select
+              id="stack"
+              value={stack}
+              onChange={(e) =>
+                setStack(e.target.value)
+              }
+              className="
+                w-full
+                rounded-lg
+                border
+                border-[var(--input-border)]
+                bg-[var(--input-bg)]
+                px-4
+                py-3
+                text-[var(--text-primary)]
+                outline-none
+                focus:border-[var(--primary-color)]
+              "
+            >
+              <option value="">
+                Select technology
+              </option>
+
+              <option value="JavaScript">
+                JavaScript
+              </option>
+
+              <option value="React">
+                React
+              </option>
+
+              <option value="Node.js">
+                Node.js
+              </option>
+
+              <option value="MERN">
+                MERN Stack
+              </option>
+            </select>
+          </div>
+
+          {/* Difficulty */}
+
+          <div className="mb-6">
+            <label
+              htmlFor="difficulty"
+              className="
+                mb-2
+                block
+                text-sm
+                font-medium
+                text-[var(--text-primary)]
+              "
+            >
+              Select Difficulty
+            </label>
+
+            <select
+              id="difficulty"
+              value={difficulty}
+              onChange={(e) =>
+                setDifficulty(e.target.value)
+              }
+              className="
+                w-full
+                rounded-lg
+                border
+                border-[var(--input-border)]
+                bg-[var(--input-bg)]
+                px-4
+                py-3
+                text-[var(--text-primary)]
+                outline-none
+                focus:border-[var(--primary-color)]
+              "
+            >
+              <option value="">
+                Select difficulty
+              </option>
+
+              <option value="Easy">
+                Easy
+              </option>
+
+              <option value="Medium">
+                Medium
+              </option>
+
+              <option value="Hard">
+                Hard
+              </option>
+            </select>
+          </div>
+
+          {/* Details */}
+
+          {selectedConfig && (
+            <div
+              className="
+                mb-8
+                grid
+                grid-cols-2
+                gap-4
+              "
+            >
+              <div
+                className="
+                  rounded-xl
+                  border
+                  border-[var(--card-border)]
+                  bg-[var(--input-bg)]
+                  p-5
+                "
+              >
+                <p
+                  className="
+                    text-sm
+                    text-[var(--text-muted)]
+                  "
+                >
+                  Duration
+                </p>
+
+                <p
+                  className="
+                    mt-1
+                    text-xl
+                    font-semibold
+                    text-[var(--text-primary)]
+                  "
+                >
+                  {selectedConfig.duration} minutes
+                </p>
+              </div>
+
+              <div
+                className="
+                  rounded-xl
+                  border
+                  border-[var(--card-border)]
+                  bg-[var(--input-bg)]
+                  p-5
+                "
+              >
+                <p
+                  className="
+                    text-sm
+                    text-[var(--text-muted)]
+                  "
+                >
+                  Questions
+                </p>
+
+                <p
+                  className="
+                    mt-1
+                    text-xl
+                    font-semibold
+                    text-[var(--text-primary)]
+                  "
+                >
+                  {selectedConfig.questions}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Start */}
+
+          <button
+            type="button"
+            disabled={!stack || !difficulty}
+            onClick={handleStartInterview}
+            className={`
+              w-full
+              rounded-lg
+              px-5
+              py-3
+              font-semibold
+              text-white
+              transition
+
+              ${
+                stack && difficulty
+                  ? "bg-[var(--primary-color)] hover:bg-[var(--primary-hover)]"
+                  : "cursor-not-allowed bg-gray-400"
+              }
+            `}
+          >
+            Start Interview
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // =========================
+  // Interview Completed
+  // =========================
+
+  if (interviewFinished) {
+    return (
+      <div
+        className="min-h-screen p-6"
+        style={{
+          background: "var(--bg-primary)",
+          color: "var(--text-primary)",
+        }}
+      >
+        <h1 className="text-3xl font-bold text-center">
+          Interview Result 🎉
+        </h1>
+
+        {!feedback ? (
+          <p
+            className="text-center mt-6"
+            style={{
+              color: "var(--text-muted)",
+            }}
+          >
+            Please wait while AI generates your feedback...
+          </p>
+        ) : (
+          <div
+            className="
+              max-w-4xl
+              mx-auto
+              mt-8
+              space-y-6
+            "
+          >
+            {/* Scores */}
+
+            <div
+              className="
+                grid
+                grid-cols-1
+                md:grid-cols-2
+                gap-6
+              "
+            >
+              <div
+                className="p-6 rounded-xl shadow"
+                style={{
+                  background: "var(--card-bg)",
+                  border:
+                    "1px solid var(--card-border)",
+                }}
+              >
+                <h2 className="text-lg font-semibold">
+                  Technical Score
+                </h2>
+
+                <p className="text-4xl font-bold mt-2">
+                  {feedback.technicalScore}/10
+                </p>
+              </div>
+
+              <div
+                className="p-6 rounded-xl shadow"
+                style={{
+                  background: "var(--card-bg)",
+                  border:
+                    "1px solid var(--card-border)",
+                }}
+              >
+                <h2 className="text-lg font-semibold">
+                  Communication Score
+                </h2>
+
+                <p className="text-4xl font-bold mt-2">
+                  {feedback.communicationScore}/5
+                </p>
+              </div>
+            </div>
+
+            {/* Strong Areas */}
+
+            <div
+              className="p-6 rounded-xl shadow"
+              style={{
+                background: "var(--card-bg)",
+                border:
+                  "1px solid var(--card-border)",
+              }}
+            >
+              <h2 className="text-xl font-semibold">
+                Strong Areas
+              </h2>
+
+              <ul className="list-disc ml-6 mt-3">
+                {feedback.strongAreas?.map(
+                  (area, index) => (
+                    <li key={index}>
+                      {area}
+                    </li>
+                  )
+                )}
+              </ul>
+            </div>
+
+            {/* Weak Areas */}
+
+            <div
+              className="p-6 rounded-xl shadow"
+              style={{
+                background: "var(--card-bg)",
+                border:
+                  "1px solid var(--card-border)",
+              }}
+            >
+              <h2 className="text-xl font-semibold">
+                Areas to Improve
+              </h2>
+
+              <ul className="list-disc ml-6 mt-3">
+                {feedback.weakAreas?.map(
+                  (area, index) => (
+                    <li key={index}>
+                      {area}
+                    </li>
+                  )
+                )}
+              </ul>
+            </div>
+
+            {/* Feedback */}
+
+            <div
+              className="p-6 rounded-xl shadow"
+              style={{
+                background: "var(--card-bg)",
+                border:
+                  "1px solid var(--card-border)",
+              }}
+            >
+              <h2 className="text-xl font-semibold">
+                AI Feedback
+              </h2>
+
+              <p className="mt-3">
+                {feedback.feedback}
+              </p>
+            </div>
+
+            {/* 7-Day Roadmap */}
+
+            <div
+              className="p-6 rounded-xl shadow"
+              style={{
+                background: "var(--card-bg)",
+                border:
+                  "1px solid var(--card-border)",
+              }}
+            >
+              <h2 className="text-xl font-semibold">
+                7-Day Improvement Roadmap
+              </h2>
+
+              <div className="mt-4 space-y-3">
+                {Object.entries(
+                  feedback.roadMap || {}
+                ).map(
+                  ([day, task]) => (
+                    <div key={day}>
+                      <strong>
+                        {day.replace(
+                          "day",
+                          "Day "
+                        )}
+                        :
+                      </strong>{" "}
+                      {task}
+                    </div>
+                  )
+                )}
+              </div>
+            </div>
+
+            <button
+              className="
+                w-full
+                py-3
+                rounded-xl
+                font-semibold
+              "
+              style={{
+                background:
+                  "var(--primary-color)",
+                color: "white",
+              }}
+              onClick={() =>
+                navigate("/dashboard")
+              }
+            >
+              Back to Dashboard
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // =========================
+  // Interview Screen
+  // =========================
 
   return (
-    <div className='h-screen flex justiy-center relative'>
+    <div
+      className="
+        min-h-screen
+        flex
+        flex-col
+        items-center
+        p-8
+      "
+    >
+      {/* Header */}
 
-    
-      {/* <form className='flex justify-center gap-4 mt-4' onSubmit={callAi} >
-        <textarea type="text" className='w-80 border-1 shadow-2xl' placeholder='Ask ai' onChange={(e)=>setUserText(e.target.value)} />
-        <input type="submit" value="Submit" disabled={!userText.length ? true : false}  className={`${!userText.length ? "bg-blue-200" :"bg-blue-400 cursor-pointer"  }   rounded text-white p-2`}  />
+      <div
+        className="
+          w-full
+          max-w-5xl
+          flex
+          items-center
+          justify-between
+          mb-8
+        "
+      >
+        <div>
+          <h1
+            className="
+              text-2xl
+              font-bold
+              text-[var(--text-primary)]
+            "
+          >
+            AI Interview
+          </h1>
 
-      </form>
-      <div ref={aiContentContainer}>
-
-      </div> */}
-      {/* <div>
-        <button onClick={sendFirstMessage}>send first message</button> <br />
-        <button>give interview questions</button> <br />
-
-        <button onClick={()=>startListning(setAnswer)}>Listen</button> <br />
-        <button onClick={stopListening}>submit ans</button> <br />
-        
-        
-      </div> */}
-      <div className='absolute top-20.5'>
-        <img src={aiDummy} alt="Could not load image" className="h-60 rounded-3xl" />
-      </div>
-
-
-        <div className='absolute top-90'>
-          <button className='bg-blue-300 rounded text-white' onClick={startInterview}>Start Interview</button>
-
-          <h2 className='font-bold text-xl'>{question}</h2>
+          <p
+            className="
+              text-sm
+              text-[var(--text-secondary)]
+            "
+          >
+            {stack} • {difficulty}
+          </p>
         </div>
 
-      <div className='absolute top-160.5 flex gap-4'>
-        <textarea onChange={(e)=>{setAnswer(e.target.value)}} className='border-1 w-190 rounded shadow-2xl' value={answer}></textarea>
-        <button className={`text-white ${buttonColor} w-18 h-10 mt-1 rounded cursor-pointer`} onClick={handleStartButton}>{buttonText}</button>
+        <div
+          className={`
+            rounded-lg
+            px-4
+            py-2
+            font-bold
+            text-xl
+
+            ${
+              isLastMinute
+                ? "bg-red-100 text-red-600"
+                : "bg-[var(--input-bg)] text-[var(--text-primary)]"
+            }
+          `}
+        >
+          {formatTime(timer)}
+        </div>
       </div>
 
-      <p className= {`${islastMinute ? "text-red-500" : "text-black"} font-bold text-2xl`} >
-        {timer}
-      </p>
-      
+      {/* AI */}
+
+      <div
+        className="
+          mb-6
+          text-center
+        "
+      >
+        <img
+          src={aiDummy}
+          alt="AI"
+          className="
+            mx-auto
+            h-48
+            rounded-3xl
+            shadow-lg
+          "
+        />
+
+        <p
+          className="
+            mt-3
+            font-medium
+            text-[var(--text-secondary)]
+          "
+        >
+          {isAiSpeaking
+            ? "AI is speaking..."
+            : "Your turn"}
+        </p>
+      </div>
+
+      {/* Question */}
+
+      <div
+        className="
+          w-full
+          max-w-4xl
+          rounded-2xl
+          border
+          border-[var(--card-border)]
+          bg-[var(--card-bg)]
+          p-6
+          shadow-lg
+        "
+      >
+        <div
+          className="
+            mb-4
+            text-sm
+            font-medium
+            text-[var(--text-secondary)]
+          "
+        >
+          Question {questionNumber} of{" "}
+          {selectedConfig.questions}
+        </div>
+
+        <h2
+          className="
+            text-xl
+            font-semibold
+            text-[var(--text-primary)]
+          "
+        >
+          {question}
+        </h2>
+      </div>
+
+      {/* Answer */}
+
+      <div
+        className="
+          mt-6
+          w-full
+          max-w-4xl
+        "
+      >
+        <textarea
+          value={answer}
+          onChange={(e) => {
+            setAnswer(e.target.value);
+
+            answerRef.current =
+              e.target.value;
+          }}
+          disabled={isAiSpeaking}
+          placeholder={
+            isAiSpeaking
+              ? "AI is speaking..."
+              : "Your answer will appear here..."
+          }
+          className="
+            min-h-40
+            w-full
+            rounded-xl
+            border
+            border-[var(--input-border)]
+            bg-[var(--input-bg)]
+            p-4
+            text-[var(--text-primary)]
+            outline-none
+            focus:border-[var(--primary-color)]
+          "
+        />
+
+        <div
+          className="
+            mt-4
+            flex
+            justify-center
+          "
+        >
+          <button
+            disabled={isAiSpeaking}
+            onClick={handleStartButton}
+            className={`
+              rounded-lg
+              px-8
+              py-3
+              font-semibold
+              text-white
+              ${buttonColor}
+            `}
+          >
+            {buttonText}
+          </button>
+        </div>
+      </div>
     </div>
-  )
+  );
 }
 
-export default Home
+export default NewInterview;
 
 
- /*
- 1. A function that should accept text and convert into speech
- 2. User will click a button  called start then start talking (giving answer)
- 3. A function that should listen to speech and convert it into text
- 4. User will click a button called stop to stop giving answer
- 5. User can have one more button which says re-attempt to replace current answer
- 6. User can have one more button whcih says No-Answer in red color 
- 7. Once user gives answer then there should be a button saying submit answer
- 
- 
- */

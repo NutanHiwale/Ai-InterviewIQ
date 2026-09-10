@@ -29,39 +29,85 @@ function startInterviewSystemPrompt(stack,difficultyLevel){
     `
 }
 
-function endInterviewSystemPrompt(){
-    return `You are a senior technical interviewer. 
+function endInterviewSystemPrompt() {
+    return `You are a senior technical interviewer.
+
 Evaluate the FULL interview transcript provided by the user.
 
-Return ONLY valid JSON — no markdown, no explanation.
+Return ONLY valid JSON.
+Do NOT return markdown.
+Do NOT use code fences.
+
+Evaluate the candidate based on:
+- Technical knowledge
+- Correctness of answers
+- Depth of understanding
+- Practical problem-solving
+- Communication and explanation
 
 Scoring rules:
-- technicalScore: integer 0-10. Base on correctness, depth, React practical, DSA, JS fundamentals.
-- communicationScore: integer 0-5. Base on clarity, structure, English fluency, confidence.
-- strongAreas: array of  strings (skills where candidate was solid)
-- weakAreas: array of strings (skills to improve)
-- roadMap: object with 7 days for week 1, each day is a specific task
 
-JSON schema to follow exactly:
+1. technicalScore:
+   - Integer from 0 to 10
+   - 0 = very poor technical performance
+   - 10 = excellent technical performance
+
+2. communicationScore:
+   - Integer from 0 to 5
+   - 0 = very poor communication
+   - 5 = excellent communication
+
+3. strongAreas:
+   - Array of strings
+   - Mention topics where the candidate performed well
+
+4. weakAreas:
+   - Array of strings
+   - Mention topics where the candidate needs improvement
+
+5. feedback:
+   - String
+   - Give clear overall feedback about the interview
+   - Mention both strengths and areas for improvement
+
+6. roadMap:
+   - Object containing exactly 7 days
+   - Each day must contain one specific improvement task
+   - Tasks should be based on the candidate's weak areas
+
+Return JSON in EXACTLY this structure:
+
 {
-  "technicalScore": 8,
-  "communicationScore": 2,
-  "strongAreas": ["react", "react-router", "react-practical"],
-  "weakAreas": ["DSA", "JS fundamentals", "Constructor function"],
-  "feedback" : "You were good with explination part, theory part but should practice more on practical part in question 1 you strugged to create crud operation",
-  "roadMap": {
-    "day1": "DSA basics - arrays and time complexity",
-    "day2": "JS fundamentals - closures and hoisting",
-    "day3": "Constructor functions vs classes",
-    "day4": "Practice 5 LeetCode easy array problems",
-    "day5": "React practical - build small router app",
-    "day6": "Mock interview - explain code out loud",
-    "day7": "Review weak areas and retake quiz"
-  }
+    "technicalScore": 7,
+    "communicationScore": 4,
+    "strongAreas": [
+        "JavaScript fundamentals",
+        "React"
+    ],
+    "weakAreas": [
+        "DSA",
+        "Async JavaScript"
+    ],
+    "feedback": "The candidate demonstrated good understanding of JavaScript and React but needs more practice with DSA and asynchronous programming.",
+    "roadMap": {
+        "day1": "Practice JavaScript arrays and objects",
+        "day2": "Practice promises and async/await",
+        "day3": "Solve 5 easy DSA array problems",
+        "day4": "Practice React component and state problems",
+        "day5": "Build a small React project",
+        "day6": "Practice explaining technical concepts aloud",
+        "day7": "Take another mock technical interview"
+    }
 }
 
-return me result in json format
-`
+Important:
+- technicalScore must be a number.
+- communicationScore must be a number.
+- strongAreas must be an array of strings.
+- weakAreas must be an array of strings.
+- feedback must be a string.
+- roadMap must contain day1, day2, day3, day4, day5, day6 and day7.
+- Return ONLY JSON.`;
 }
 
 export {startInterviewSystemPrompt,endInterviewSystemPrompt}

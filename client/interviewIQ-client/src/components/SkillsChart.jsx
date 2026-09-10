@@ -1,52 +1,105 @@
-import { Pie, PieChart, Sector } from 'recharts';
-// import { RechartsDevtools } from '@recharts/devtools';
+import React from "react";
+import {
+  Pie,
+  PieChart,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+  Cell,
+} from "recharts";
 
-// #region Sample data
-const data = [
-  { name: 'Group A', value: 400 },
-  { name: 'Group B', value: 300 }
+function SkillsChart({ interviews }) {
 
-];
+  const skillCount = {};
 
-// #endregion
-const RADIAN = Math.PI / 180;
-const COLORS = [" #ff471a","green"]
+  interviews.forEach((interview) => {
 
-const renderCustomizedLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent }) => {
-  if (cx == null || cy == null || innerRadius == null || outerRadius == null) {
-    return null;
+    if (!interview.weakAreas) {
+      return;
+    }
+
+    interview.weakAreas.forEach((skill) => {
+
+      if (!skill) {
+        return;
+      }
+
+      skillCount[skill] =
+        (skillCount[skill] || 0) + 1;
+
+    });
+
+  });
+
+
+  const data = Object.entries(skillCount)
+    .map(([name, value]) => ({
+      name,
+      value,
+    }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 5);
+
+
+  if (data.length === 0) {
+    return (
+      <div className="flex h-64 items-center justify-center text-gray-500">
+        No weak-skill data available yet.
+      </div>
+    );
   }
-  
-  const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
-  const ncx = Number(cx);
-  const x = ncx + radius * Math.cos(-(midAngle ?? 0) * RADIAN);
-  const ncy = Number(cy);
-  const y = ncy + radius * Math.sin(-(midAngle ?? 0) * RADIAN);
+
+
+  const COLORS = [
+    "#2563eb",
+    "#9333ea",
+    "#f97316",
+    "#16a34a",
+    "#dc2626",
+  ];
+
 
   return (
-    <text x={x} y={y} fill="white" textAnchor={x > ncx ? 'start' : 'end'} dominantBaseline="central">
-      {`${((percent ?? 1) * 100).toFixed(0)}%`}
-    </text>
-  );
-};
+    <div className="dashboard-chart h-72 w-full">
 
-const MyCustomPie = (props) => {
-  return <Sector {...props} fill={COLORS[props.index % COLORS.length]} />;
-};
+      <ResponsiveContainer width="100%" height="100%">
 
-export default function SkillsChart() {
-  return (
-    <PieChart style={{ width: '100%', maxWidth: '30vw', height :"100%", maxHeight: '80vh', aspectRatio: 1 }} responsive>
-      <Pie
-        data={data}
-        labelLine={false}
-        label={renderCustomizedLabel}
-        fill="#8884d8"
-        dataKey="value"
-        isAnimationActive={true}
-        shape={MyCustomPie}
-      />
-      {/* <RechartsDevtools /> */}
-    </PieChart>
+        <PieChart>
+
+          <Pie
+            data={data}
+            dataKey="value"
+            nameKey="name"
+            cx="50%"
+            cy="50%"
+            outerRadius={100}
+            label
+          >
+
+            {data.map((entry, index) => (
+              <Cell
+                key={`cell-${index}`}
+                fill={COLORS[index % COLORS.length]}
+              />
+            ))}
+
+          </Pie>
+
+          <Tooltip contentStyle={{
+            backgroundColor: "var(--tooltip-bg)",
+            border: "1px solid var(--tooltip-border)",
+            color: "var(--tooltip-text)",
+          }} />
+
+          <Legend />
+
+        </PieChart>
+
+      </ResponsiveContainer>
+
+    </div>
   );
 }
+
+export default SkillsChart;
+

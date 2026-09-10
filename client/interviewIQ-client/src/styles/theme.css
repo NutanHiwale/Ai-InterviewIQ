@@ -23,6 +23,10 @@
     --glow-color: #087cff;
 
     --shadow-color: rgba(0, 0, 0, 0.40);
+
+    --tooltip-bg: #102a43;
+    --tooltip-border: rgba(255, 255, 255, 0.20);
+    --tooltip-text: #ffffff;
 }
 
 
@@ -52,6 +56,10 @@
     --glow-color: #4da3ff;
 
     --shadow-color: rgba(20, 70, 120, 0.15);
+
+    --tooltip-bg: #ffffff;
+    --tooltip-border: rgba(0, 102, 221, 0.15);
+    --tooltip-text: #102a43;
 }
 
 
@@ -104,4 +112,22 @@ body {
 .theme-toggle:hover {
     transform: scale(1.08);
     background: var(--input-focus-bg);
+}
+
+/* Dashboard Charts - Dark Theme */
+
+.dashboard-chart .recharts-cartesian-axis-tick-value {
+    fill: var(--text-secondary);
+}
+
+.dashboard-chart .recharts-cartesian-grid line {
+    stroke: var(--card-border);
+}
+
+.dashboard-chart .recharts-legend-item-text {
+    color: var(--text-secondary) !important;
+}
+
+.dashboard-chart .recharts-text {
+    fill: var(--text-secondary);
 }

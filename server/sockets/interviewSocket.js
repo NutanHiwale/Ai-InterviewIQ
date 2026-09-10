@@ -1,205 +1,330 @@
 import { askAI, getFeedbackFromAI } from "../controllers/auth/interview.js";
-import { endInterviewSystemPrompt, startInterviewSystemPrompt } from "../utils/prompts.js";
+import {
+    endInterviewSystemPrompt,
+    startInterviewSystemPrompt
+} from "../utils/prompts.js";
+import { Interview } from "../models/Interview.js";
 
 const interviewSessions = new Map();
 
-function interviewSocket(socket){
+function interviewSocket(socket) {
     const userId = socket.userId;
 
-    // socket.on("first-message",(data)=>{
-    //     console.log("first message recieved",data)
+    // FINISH INTERVIEW
+    async function finishInterview(session) {
+        if (session.isEnding) {
+            console.log("Interview is already ending");
+            return;
+        }
 
-    //     socket.emit("confirm-interview",{message : "first message recieved good to start interview"})
-    // })
+        session.isEnding = true;
+        session.endedAt = new Date();
 
-    // socket.on("disconnect",(data)=>{
-        
-    //     console.log("socket connection closed")
-    // })
-    
+        session.conversation.push({
+            role: "system",
+            content: endInterviewSystemPrompt()
+        });
 
-    ////////
-    // socket.on("start-interview",(data)=>{
-    //     console.log("interview started",data);
-    // })
-    socket.on("start-interview",
-        async({
+        const feedbackResponse = await getFeedbackFromAI({
+            messages: session.conversation
+        });
+
+        console.log("Final feedback:");
+        console.log(feedbackResponse);
+
+        const feedbackData = JSON.parse(feedbackResponse);
+
+        const interview = await Interview.create({
+            userId: session.userId,
+            technicalScore: feedbackData.technicalScore,
+            communicationScore: feedbackData.communicationScore,
+            stack: session.stack,
+            difficultyLevel: session.difficultyLevel,
+            weakAreas: feedbackData.weakAreas,
+            strongAreas: feedbackData.strongAreas,
+            feedback: feedbackData.feedback,
+            roadMap: feedbackData.roadMap,
+            conversation: session.conversation,
+            startedAt: session.startedAt,
+            endedAt: session.endedAt
+        });
+
+        console.log("Interview saved successfully:", interview._id);
+
+        socket.emit("interview-result", {
+            interviewId: interview._id,
+            technicalScore: feedbackData.technicalScore,
+            communicationScore: feedbackData.communicationScore,
+            strongAreas: feedbackData.strongAreas,
+            weakAreas: feedbackData.weakAreas,
+            feedback: feedbackData.feedback,
+            roadMap: feedbackData.roadMap
+        });
+
+        interviewSessions.delete(socket.id);
+    }
+
+    // START INTERVIEW
+    socket.on(
+        "start-interview",
+        async ({
             stack = "MERN",
             difficultyLevel = "Fresher",
-            // difficulty_level = "Easy"
+            duration = 15,
+            totalQuestions = 8
         }) => {
-            try{
+            try {
+                console.log("Interview started");
 
-                console.log("interview started")
-                //create session
                 const session = {
                     userId,
                     stack,
                     difficultyLevel,
-                    startedAt : new Date(),
-                    conversation:[
+                    duration,
+                    totalQuestions,
+
+                    questionNumber: 0,
+
+                    isEnding: false,
+                    isProcessingAnswer: false,
+
+                    // Important for timer/AI race condition
+                    timeExpired: false,
+
+                    startedAt: new Date(),
+
+                    conversation: [
                         {
-                            role : "system",
-                            content : startInterviewSystemPrompt(stack,difficultyLevel)
+                            role: "system",
+                            content: startInterviewSystemPrompt(
+                                stack,
+                                difficultyLevel
+                            )
                         }
                     ]
+                };
+
+                interviewSessions.set(socket.id, session);
+
+                const firstQuestion = await askAI({
+                    messages: session.conversation
+                });
+
+                if (session.isEnding) {
+                    return;
                 }
-                
-                // //Store conversation with socket id(to identify unique clients sockets //ex. one server and multiple clients)
-                interviewSessions.set(socket.id,session)
 
-                //Generate First Question
-                const firstQuestion = await askAI({messages : session.conversation})
+                session.questionNumber = 1;
 
-                //save AI Question
                 session.conversation.push({
                     role: "assistant",
                     content: firstQuestion
-                })
-                socket.emit(
-                    "ai-question",
-                    {
-                        question: 
-                            firstQuestion
-                    }
-                )
+                });
 
-            }catch (err){
+                socket.emit("ai-question", {
+                    question: firstQuestion,
+                    questionNumber: session.questionNumber,
+                    totalQuestions: session.totalQuestions,
+                    duration: session.duration
+                });
+
+                console.log(
+                    `Question ${session.questionNumber} of ${session.totalQuestions}`
+                );
+
+            } catch (err) {
                 console.log(err);
 
-                socket.emit(
-                    "error",
-                    {
-                        message: 
-                            err.message
-                    }
-                )
+                socket.emit("error", {
+                    message: err.message
+                });
             }
         }
-    )
+    );
 
-    //User ans
+    // SUBMIT ANSWER
     socket.on(
         "submit-answer",
-        async ({answer})=>{
+        async ({
+            answer = "",
+            timeExpired = false
+        }) => {
             console.log("Answer received:", answer);
-            try{
-                const session = interviewSessions.get(socket.id)
-                console.log("Session:", session);
 
-                if(!session) return
+            try {
+                const session = interviewSessions.get(socket.id);
 
-            //Save user answer for maintaining History of conversation
-
-            //[{role : "system", content : "You are a senior softwer.."}, {role : "assistant", content : "What is javascript"}, {role : "user", content : "Javascript is a single threaded la..."}]
-            session.conversation.push({
-                role: "user",
-                content: answer
-            })
-
-            //Ask next question 
-            const nextQuestion = 
-                await askAI({
-                    messages: session.conversation
-                })
-
-                console.log("Next Question:", nextQuestion);
-
-            //Save AI question
-            session.conversation.push({
-                role: "assistant",
-                content : nextQuestion
-            })
-
-            socket.emit("ai-question",
-                {
-                    question:
-                        nextQuestion
+                if (!session) {
+                    socket.emit("error", {
+                        message: "Interview session not found"
+                    });
+                    return;
                 }
-            )
-            }catch(err){
+
+                // Interview is already ending
+                if (session.isEnding) {
+                    console.log(
+                        "Interview is already ending"
+                    );
+                    return;
+                }
+
+                if (
+                    timeExpired &&
+                    session.isProcessingAnswer
+                ) {
+                    console.log(
+                        "Time expired while AI was processing the answer"
+                    );
+
+                    session.timeExpired = true;
+
+                    return;
+                }
+
+                // Prevent duplicate answer processing
+                if (session.isProcessingAnswer) {
+                    console.log(
+                        "Answer is already being processed"
+                    );
+                    return;
+                }
+
+                session.isProcessingAnswer = true;
+
+                // Store candidate answer
+                session.conversation.push({
+                    role: "user",
+                    content: answer || "No answer provided"
+                });
+
+                if (timeExpired) {
+                    console.log(
+                        "Interview ended because time expired"
+                    );
+
+                    await finishInterview(session);
+                    return;
+                }
+
+                if (
+                    session.questionNumber >=
+                    session.totalQuestions
+                ) {
+                    console.log(
+                        "Last question completed"
+                    );
+
+                    await finishInterview(session);
+                    return;
+                }
+
+                const nextQuestion = await askAI({
+                    messages: session.conversation
+                });
+
+                if (session.timeExpired) {
+                    console.log(
+                        "Time expired while generating next question"
+                    );
+
+                    await finishInterview(session);
+                    return;
+                }
+
+                if (session.isEnding) {
+                    return;
+                }
+
+                session.questionNumber++;
+
+                session.conversation.push({
+                    role: "assistant",
+                    content: nextQuestion
+                });
+
+                console.log(
+                    `Question ${session.questionNumber} of ${session.totalQuestions}`
+                );
+
+                socket.emit("ai-question", {
+                    question: nextQuestion,
+                    questionNumber: session.questionNumber,
+                    totalQuestions: session.totalQuestions,
+                    duration: session.duration
+                });
+
+            } catch (err) {
                 console.log(err);
+
+                socket.emit("error", {
+                    message: err.message
+                });
+
+            } finally {
+                if (interviewSessions.has(socket.id)) {
+                    const session =
+                        interviewSessions.get(socket.id);
+
+                    if (session) {
+                        session.isProcessingAnswer = false;
+                    }
+                }
             }
         }
-    )
+    );
 
-    //View Conversation
-    // socket.on(
-    //     "get-conversation",
-    //     ()=>{
-    //         const session = 
-    //             interviewSessions.get(
-    //                 socket.id
-    //             )
+    // END INTERVIEW
+    socket.on("end-interview", async () => {
+        console.log("Ending interview");
 
-    //         socket.emit(
-    //             "conversation-data",
-                
-    //             session?.conversation || []
-    //         )
-    //     }
-    // )
+        try {
+            const session = interviewSessions.get(socket.id);
 
-
-
-    //End Interview
-    socket.on(
-        "end-interview",
-        async ()=>{
-            console.log("ending interview");
-            const session = interviewSessions.get(socket.id)
-            // console.log("Session:", session);
-            
-
-             // Before ending the interview get a feedback, get total score out of 10, get score for communication out of 5 and return an array for strong areas and weak areas also generate a week road map
-            const lastConversation = {
-                role: "system",
-                content: endInterviewSystemPrompt()
+            if (!session) {
+                socket.emit("error", {
+                    message: "Interview session not found"
+                });
+                return;
             }
 
-            session.endedAt = new Date();
+            await finishInterview(session);
 
-            // Add last conversation into session.conversation
-            session.conversation.push(lastConversation);
+        } catch (err) {
+            console.log(
+                "Error while ending interview:",
+                err
+            );
 
-
-
-            // Ask ai to get complete feedback in json format
-
-            const feedback = await getFeedbackFromAI({messages : session.conversation})
-
-            /*
-            if(feedback){
-                // Call api to store interview details in database
-              await addInterview(feedback)
+            if (
+                err.status === 429 ||
+                err.message?.includes(
+                    "RESOURCE_EXHAUSTED"
+                )
+            ) {
+                socket.emit("error", {
+                    message:
+                        "AI feedback quota is currently exhausted. Please try again later."
+                });
+                return;
             }
 
-            */
-
-            console.log("Final-Conversation");
-
-            console.log(session?.conversation);
-
-            interviewSessions.delete(
-                socket.id
-            )
+            socket.emit("error", {
+                message:
+                    "Something went wrong while generating interview feedback."
+            });
         }
-    )
+    });
 
+    // DISCONNECT
+    socket.on("disconnect", () => {
+        interviewSessions.delete(socket.id);
 
-
-
-    //Disconnect
-    socket.on(
-        "disconnect",
-        ()=>{
-            interviewSessions.delete(
-                socket.id
-            )
-            console.log("Disconnected",socket.id);
-        }
-    )
-
+        console.log(
+            "Disconnected:",
+            socket.id
+        );
+    });
 }
 
 export default interviewSocket;
