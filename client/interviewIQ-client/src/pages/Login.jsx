@@ -25,7 +25,7 @@ function Login() {
 
     try {
 
-      const data = await axios.post(`http://localhost:4000/auth/login`, userCredentials)
+      const data = await axios.post(`https://ai-interviewiq-server.onrender.com/auth/login`, userCredentials)
 
       console.log(data, 'user data')
 

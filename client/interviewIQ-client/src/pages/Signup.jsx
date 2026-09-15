@@ -69,7 +69,7 @@ function Signup() {
         }
 
         try{
-            const data =  await axios.post("http://localhost:4000/auth/signup",body)
+            const data =  await axios.post("https://ai-interviewiq-server.onrender.com/auth/signup",body)
             console.log(data,' data from signup')
 
             navigate("/login")

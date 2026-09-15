@@ -12,7 +12,7 @@ function History() {
                 const token = localStorage.getItem("token");
 
                 const response = await axios.get(
-                    "http://localhost:4000/interview/history",
+                    "https://ai-interviewiq-server.onrender.com/interview/history",
                     {
                         headers: {
                             Authorization: `Bearer ${token}`

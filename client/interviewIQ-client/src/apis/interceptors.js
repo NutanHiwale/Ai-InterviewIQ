@@ -2,7 +2,7 @@ import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 
-const api = axios.create({baseURL : `http://localhost:4000`})
+const api = axios.create({baseURL : `https://ai-interviewiq-server.onrender.com`})
 
 
 api.interceptors.request.use((config)=>{
@@ -37,7 +37,7 @@ api.interceptors.response.use((config)=>{
 
         toast.error(errMessage)
 
-        window.location.href = `http://localhost:5173/signup`
+        window.location.href = `/signup`
     }
 
     return Promise.reject(err)
