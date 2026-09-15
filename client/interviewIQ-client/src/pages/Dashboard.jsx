@@ -208,10 +208,6 @@ function Dashboard() {
         <InterviewHistoryTable interviews={interviews} />
 
       </div>
-
-      {/* Existing timer */}
-      {timer}
-
     </div>
   );
 }
