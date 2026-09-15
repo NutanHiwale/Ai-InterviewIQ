@@ -44,25 +44,6 @@ function Login() {
 
 
   return (
-    // <div>
-    //   <form onSubmit={login}>
-
-    //     <div>
-    //       <label htmlFor="email"> Email </label>
-    //       <input type="email" onChange={handleChange} required name='email' id='email' value={userCredentials.email} />
-    //     </div>
-
-    //     <div>
-    //       <label htmlFor="password"> Password </label>
-    //       <input type="password" onChange={handleChange} required name='password' id="password" value={userCredentials.password} />
-    //     </div>
-
-    //     <div>
-    //       <input type="submit" value="Submit" />
-    //     </div>
-    //   </form>
-    // </div>
-
     <div className="login-page">
       <div className="login-card">
         <div className="login-logo">

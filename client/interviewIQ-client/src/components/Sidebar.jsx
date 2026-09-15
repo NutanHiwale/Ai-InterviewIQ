@@ -1,56 +1,96 @@
-import React from 'react'
-import { navItems } from '../utils/navItems'
-import { Link, useNavigate } from 'react-router-dom'
+import React from "react";
+import { navItems } from "../utils/navItems";
+import { NavLink, useNavigate } from "react-router-dom";
+import "./Sidebar.css";
 
 function Sidebar() {
+  const navigate = useNavigate();
 
-  const navigate = useNavigate()
-
-  /* 
-  
-  Nav items
-
-  1. Dashboard  (Display the graph of grouwth, weak areas and strong areas also a button to book new interview)
-  2. New Interview (Take details like, frontend or backend, level of interview easy, medium or hard, duration of the interview, send mail after completion of interview)
-  3. History (Display all previous interviews data )
-  4. Profile (Can update name, email, phone, stack,change password, languages and skills)
-  5. Log out (Clear user details from localstorage )
-  
-  */
-
-  function logout(){
-    localStorage.clear()
-    navigate("/login")
+  function logout() {
+    localStorage.clear();
+    navigate("/login");
   }
 
+  const icons = {
+    Dashboard: (
+      <svg viewBox="0 0 24 24" className="sidebar-icon">
+        <path d="M4 13h6V4H4v9Zm0 7h6v-5H4v5Zm10 0h6v-9h-6v9Zm0-16v5h6V4h-6Z" />
+      </svg>
+    ),
+
+    "New Interview": (
+      <svg viewBox="0 0 24 24" className="sidebar-icon">
+        <path d="M6 3h8l4 4v14H6V3Z" />
+        <path d="M14 3v5h5" />
+        <path d="M9 13h6" />
+        <path d="M9 17h4" />
+        <path d="M18.5 12.5v3" />
+        <path d="M17 14h3" />
+      </svg>
+    ),
+
+    History: (
+      <svg viewBox="0 0 24 24" className="sidebar-icon">
+        <path d="M3 12a9 9 0 1 0 3-6.7" />
+        <path d="M3 4v6h6M12 7v5l3 2" />
+      </svg>
+    ),
+
+    Profile: (
+      <svg viewBox="0 0 24 24" className="sidebar-icon">
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4 21a8 8 0 0 1 16 0" />
+      </svg>
+    ),
+  };
 
   return (
-    <div className='flex flex-col justify-between h-screen py-5 pl-2'>
-
+    <aside className="sidebar">
       <div>
+        <header className="sidebar-header">
+          <div className="sidebar-logo">AI</div>
 
-        <header>
-          <h1>Ai-InterviewIQ</h1>
+          <div>
+            <h1>Ai-InterviewIQ</h1>
+            <p>AI Interview Platform</p>
+          </div>
         </header>
 
-        <nav className='mt-10'>
+        <nav className="sidebar-nav">
+          <br />
 
           <ul>
-            {navItems.map((item) => {
-              return <li key={item.path}>
-                <Link to={item.path}  > {item.name}</Link>
+            {navItems.map((item) => (
+              <li key={item.path}>
+                <NavLink
+                  to={item.path}
+                  className={({ isActive }) =>
+                    `sidebar-link ${isActive ? "active" : ""
+                    }`
+                  }
+                >
+                  {icons[item.name]}
+                  <span>{item.name}</span>
+                </NavLink>
               </li>
-            })}
+            ))}
           </ul>
-
         </nav>
       </div>
 
-      <div>
-        <button onClick={logout} className='cursor-pointer'>Log Out</button>
+      <div className="sidebar-bottom">
+        <button onClick={logout} className="logout-btn">
+          <svg viewBox="0 0 24 24" className="sidebar-icon">
+            <path d="M10 17l5-5-5-5" />
+            <path d="M15 12H3" />
+            <path d="M21 4v16" />
+          </svg>
+
+          <span>Log Out</span>
+        </button>
       </div>
-    </div>
-  )
+    </aside>
+  );
 }
 
-export default Sidebar
+export default Sidebar;

@@ -70,7 +70,7 @@ function Layout() {
     <div className="h-screen flex">
 
       {
-        !isBarHidden && <div className="shadow-2xl w-46 ">
+        !isBarHidden && <div className="shadow-2xl">
           <Sidebar />
 
         </div>
